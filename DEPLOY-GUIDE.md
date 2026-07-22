@@ -1,138 +1,152 @@
-# Ameya Technologies — Website Deploy & Setup Guide
+# Ameya Technologies — Website & Email Setup Guide
 
-Everything you need to put **ameyatechnologies.net** online, wire up the contact form, and set up a professional email you can send *and* receive from.
-
-**Ongoing cost:** ~$11.86/yr for the domain + optional ~$1/user/mo if you want email inside Gmail. Hosting, SSL, and the contact form are **free**.
+Complete record of how **ameyatechnologies.net** is built, hosted, and wired for email. Everything below is live as of setup.
 
 ---
 
-## Your setup at a glance
+## Setup at a glance
 
-| Piece | Choice | Cost |
+| Piece | Solution | Cost |
 |---|---|---|
 | Domain | ameyatechnologies.net (Cloudflare Registrar) | ~$11.86/yr |
-| Hosting | Cloudflare Pages | Free |
+| Source code | GitHub repo `Bharath95/ameya-website` | Free |
+| Hosting | Cloudflare (Git-connected, auto-deploy) | Free |
 | SSL / HTTPS | Cloudflare (automatic) | Free |
 | Contact form | FormSubmit → contact@ameyatechnologies.net | Free |
-| Email | Zoho Mail (send + receive) | Free (webmail/app) |
+| Receive email | Cloudflare Email Routing → Gmail | Free |
+| Send email | Mailjet SMTP (via Gmail "Send mail as") | Free (6,000/mo) |
+
+**Ongoing cost: ~$12/year — just the domain.**
 
 ---
 
-## Step 1 — Buy the domain
+## 1. Repository structure
 
-You've chosen **ameyatechnologies.net**, and you can buy it right inside your Cloudflare account (at-cost, ~$11.86/yr, flat renewal):
+```
+ameya-website/                 (GitHub repo)
+├── DEPLOY-GUIDE.md            ← this file — in the repo, NOT deployed
+├── .gitignore
+├── wrangler.toml             ← tells Cloudflare to serve only public/
+└── public/                   ← the deployed website
+    ├── index.html
+    ├── about.html
+    ├── services.html
+    ├── contact.html
+    └── styles.css
+```
 
-1. Log in at https://dash.cloudflare.com
-2. Left menu → **Domains → Registrations → Buy domain**.
-3. Search `ameyatechnologies.net`, click **Purchase**, and complete checkout.
+`wrangler.toml` contents:
+```toml
+name = "ameya-website"
+compatibility_date = "2024-11-01"
 
-Because the domain is registered *at* Cloudflare, your DNS is automatically managed there too — which makes Steps 3 and 5 much easier.
+[assets]
+directory = "./public"
+```
 
----
-
-## Step 2 — Put the site online (Cloudflare Pages, free)
-
-**Drag & drop — no coding tools needed:**
-
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Upload assets**.
-2. Name the project (e.g. `ameya`).
-3. Drag the **5 files** (`index.html`, `about.html`, `services.html`, `contact.html`, `styles.css`) into the upload box. *(Drag the files themselves, not the folder around them.)*
-4. Click **Deploy**. In under a minute you get a live URL like `https://ameya.pages.dev`.
-
-To update the site later, come back to this project and upload the changed files — it redeploys instantly.
-
----
-
-## Step 3 — Connect your domain
-
-1. In your Pages project, open **Custom domains → Set up a custom domain**.
-2. Enter `ameyatechnologies.net` (and optionally `www.ameyatechnologies.net`).
-3. Since the domain is registered at Cloudflare, it connects automatically — no nameserver changes needed.
-
-Your site is now live at `https://ameyatechnologies.net` with a free SSL padlock.
+Because the site files live in `public/`, the guide at the repo root is never published (visiting `ameyatechnologies.net/DEPLOY-GUIDE.md` returns 404).
 
 ---
 
-## Step 4 — The contact form (already wired up)
+## 2. Making changes & deploying
 
-The form on `contact.html` is already set to email every submission to **contact@ameyatechnologies.net** using **FormSubmit** (free, no signup, no code).
+The site **auto-deploys on every push**. To update anything:
 
-The only one-time step, done **after** your email is working (Step 5):
+```bash
+cd ~/Documents/Projects/ameya-technologies-website
+# edit files in public/ ...
+git add -A
+git commit -m "Describe your change"
+git push
+```
 
-1. Set up your email first (Step 5) so contact@ameyatechnologies.net can receive mail.
-2. Go to your live site and **submit the contact form once yourself**.
-3. FormSubmit sends a one-time **confirmation email** to contact@ameyatechnologies.net — open it and click **Confirm**.
-4. Done. From then on, every enquiry lands in your inbox automatically.
-
-*Optional later:* FormSubmit can give you a random alias (like `formsubmit.co/xxxxxxxx`) so your email address isn't visible in the page source. You can swap that in once you're set up, to cut spam.
-
----
-
-## Step 5 — Professional email with Zoho (send + receive) ⭐
-
-Zoho Mail gives you a real inbox at **contact@ameyatechnologies.net** that both **sends and receives** — replacing the need for Cloudflare's receive-only forwarding. Budget ~15–20 minutes; it's mostly copy-paste.
-
-### 5a. Create the account
-1. Go to https://www.zoho.com/mail/ → **Sign Up → Forever Free Plan** (free: 1 domain, up to 5 users, 5 GB each).
-2. Choose **"Sign up with a domain I already own"** and enter `ameyatechnologies.net`.
-
-### 5b. Verify you own the domain
-1. Zoho shows you a **TXT record** (a verification value unique to your account).
-2. In Cloudflare: **your domain → DNS → Records → Add record**. Type = **TXT**, paste the name/value Zoho gives you, Save.
-3. Back in Zoho, click **Verify**. (Takes a few minutes.)
-
-### 5c. Create your mailbox
-- Create the user **contact@ameyatechnologies.net**. (This is your main address.)
-
-### 5d. Point mail to Zoho (MX + deliverability records)
-In Cloudflare **DNS**, add the records **exactly as Zoho's setup wizard displays them for your data center.** They'll look like this (India data center example — use the values Zoho shows you):
-
-| Type | Name | Value | Priority |
-|---|---|---|---|
-| MX | @ | mx.zoho.in | 10 |
-| MX | @ | mx2.zoho.in | 20 |
-| MX | @ | mx3.zoho.in | 50 |
-| TXT (SPF) | @ | `v=spf1 include:zoho.in ~all` | — |
-| TXT (DKIM) | zmail._domainkey | *(long key Zoho generates)* | — |
-
-> Delete any old/default MX records first so mail only goes to Zoho. SPF and DKIM are what keep your emails out of spam — don't skip them.
-
-### 5e. Start using it
-- Log in at https://mail.zoho.com (or the Zoho Mail mobile app). You can now **send, receive, and reply** as contact@ameyatechnologies.net. Done!
-
-### Optional: use it from inside Gmail
-If you'd rather keep everything in your normal Gmail app, that requires Zoho's cheapest paid tier, **Mail Lite (~$1/user/month)**, which unlocks external IMAP/SMTP. Then in Gmail: **Settings → Accounts → "Add a mail account"** (to receive) and **"Send mail as"** (to send), using Zoho's IMAP/SMTP servers. Not needed if you're happy using Zoho's own webmail/app.
+Cloudflare rebuilds automatically in ~30–60 seconds. No manual upload.
 
 ---
 
-## What to customize on the site
+## 3. Domain
 
-Already updated for you: ✅ 2025 copyright · ✅ Barkatpura address on Contact page · ✅ contact@ameyatechnologies.net · ✅ working contact form.
+- Registered at **Cloudflare Registrar** (~$11.86/yr, flat renewal).
+- Connected to the site under the Cloudflare project → **Custom domains** → `ameyatechnologies.net`.
+- HTTPS/SSL is automatic.
 
-Still a placeholder — send it and I'll drop it in (or edit it yourself in a text editor):
+---
+
+## 4. Contact form (FormSubmit)
+
+The form on `contact.html` posts to **FormSubmit**, which emails every submission to **contact@ameyatechnologies.net**:
+
+```html
+<form action="https://formsubmit.co/contact@ameyatechnologies.net" method="POST">
+```
+
+**One-time activation:** submit the form once on the live site → FormSubmit sends a confirmation link to contact@ (arrives in Gmail via Cloudflare routing) → click **Confirm**. After that, all enquiries flow to your inbox automatically.
+
+*Optional anti-spam:* after activation, FormSubmit can give you a random alias (`formsubmit.co/xxxxxxxx`) to use instead of the visible email address.
+
+---
+
+## 5. Email — receive (Cloudflare Email Routing)
+
+Cloudflare forwards mail sent to your domain into your Gmail:
+
+1. Cloudflare → **ameyatechnologies.net → Email → Email Routing** (enabled; it added the MX + SPF records).
+2. **Routing rules → Custom address:** `contact@ameyatechnologies.net` → **Send to** → `o.bharath95@gmail.com` (verified).
+
+✅ Incoming mail to contact@ lands in your Gmail inbox.
+
+---
+
+## 6. Email — send/reply as contact@ (Mailjet SMTP + Gmail)
+
+Mailjet (by Sinch) provides the trusted SMTP relay so Gmail can send *as* contact@.
+
+**Domain authentication (in Cloudflare DNS):**
+- **DKIM** — TXT record, name `mailjet._domainkey`, value = Mailjet's key.
+- **SPF (merged)** — a single root TXT record combining Cloudflare + Mailjet:
+  ```
+  v=spf1 include:_spf.mx.cloudflare.net include:spf.mailjet.com ~all
+  ```
+- Domain shows **Active** in Mailjet → Senders & Domains.
+
+**Gmail "Send mail as"** (Settings → Accounts and Import → Send mail as):
+- Name: `Ameya Technologies`
+- Email: `contact@ameyatechnologies.net`
+- SMTP server: `in-v3.mailjet.com` · Port: `587` · **TLS**
+- Username: Mailjet **API Key** · Password: Mailjet **Secret Key**
+- Confirmation code sent to contact@ → arrived in Gmail → entered.
+
+**Recommended Gmail settings:**
+- Under "Send mail as," optionally **make contact@ the default** sender.
+- Set **"When replying, reply from the same address the message was sent to."**
+
+✅ You can now send and reply as **contact@ameyatechnologies.net** directly from Gmail.
+
+> Mailjet free tier = 6,000 emails/month (200/day) — far more than a contact address needs. The Secret Key is shown only once; regenerate a new key pair if lost.
+
+---
+
+## 7. Still to customize (optional)
+
+Done: ✅ 2025 copyright · ✅ Barkatpura address (Contact page) · ✅ contact@ameyatechnologies.net · ✅ phone +91 77022 73294 · ✅ working contact form.
+
+Remaining placeholders you can edit in `public/*.html` anytime:
 
 | Placeholder | Replace with |
 |---|---|
-| `+91 00000 00000` | your real phone number |
-| Stats: `50+ Projects`, `30+ Clients`, `98%`, etc. | your real numbers (or remove) |
+| Stats: `50+ Projects`, `30+ Clients`, `98%`, `10+ Years` | your real numbers (or remove) |
 | The `#` in footer social links | your LinkedIn / Twitter / GitHub URLs |
 | "Our Story" text on the About page | your real founding story |
 
 ---
 
-## Cost summary
+## Quick reference
 
-| Item | Cost |
+| Thing | Value |
 |---|---|
-| Website hosting (Cloudflare Pages) | **Free forever** |
-| SSL / HTTPS | **Free** |
-| Contact form (FormSubmit) | **Free** |
-| Email — Zoho, via its own webmail/app | **Free** |
-| Email inside Gmail (optional) | ~$1/user/mo (Zoho Mail Lite) |
-| **Domain (ameyatechnologies.net)** | **~$11.86/yr** |
-
-**Bottom line: ~$12/year**, just the domain — everything else can stay free.
-
----
-
-*Order to do it in: buy domain (1) → deploy site (2) → connect domain (3) → set up Zoho email (5) → confirm the contact form (4). Questions on any step? Just ask.*
+| Live site | https://ameyatechnologies.net |
+| Repo | github.com/Bharath95/ameya-website |
+| Email in | Cloudflare Email Routing → o.bharath95@gmail.com |
+| Email out | Mailjet SMTP `in-v3.mailjet.com:587` |
+| Form backend | formsubmit.co/contact@ameyatechnologies.net |
+| Deploy | `git push` → auto-deploy (~30–60s) |
